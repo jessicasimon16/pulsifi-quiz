@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Pulsifi Quiz and Win</title>
+<meta name="claude:search" content="A full-screen touch-screen quiz game for an event booth about Pulsifi, a talent intelligence platform. Visitors answer three easy multiple-choice questions, learn a short fact after each, then tap a gift box to reveal a merchandise prize such as an umbrella, planner, earbuds or handheld fan. A hidden PIN-protected staff panel tracks and edits prize stock. Similar to a trade show trivia kiosk.">
+<style>
+:root{--primary:#0099ff;--primary-dk:#0077c8;--accent:#ccebff;--light:#EFF2F9;--good:#1fbf7a;--bad:#ef4f5f;--ink:#0b2540;--muted:#5a6b85}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Poppins",system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 15% 10%,var(--accent),var(--light) 55%);touch-action:manipulation}
+button{font:inherit;cursor:pointer;border:0}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:4vmin;text-align:center}
+.screen.on{display:flex}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<style>
+#hotspot{position:fixed;top:0;left:0;width:90px;height:90px;z-index:50}
+.brand{font-weight:800;letter-spacing:3px;color:var(--primary);font-size:clamp(16px,2.6vmin,30px);margin-bottom:1vmin}
+h1.title{font-size:clamp(44px,9vmin,120px);font-weight:800;margin:0;line-height:1.05;color:var(--ink)}
+h1.title span{color:var(--primary)}
+.sub{font-size:clamp(18px,3.2vmin,38px);color:var(--muted);margin:2vmin 0 5vmin;max-width:80vw}
+.big-btn{background:var(--primary);color:#fff;font-weight:800;font-size:clamp(24px,4.5vmin,56px);padding:2.2vmin 7vmin;border-radius:999px;box-shadow:0 10px 0 var(--primary-dk),0 20px 40px rgba(0,119,200,.25);animation:pulse 1.6s ease-in-out infinite}
+.big-btn:active{transform:translateY(6px);box-shadow:0 4px 0 var(--primary-dk)}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.prizes{display:flex;gap:2.5vmin;justify-content:center;flex-wrap:wrap;margin-top:6vmin}
+.pz{background:#fff;border:3px solid var(--accent);border-radius:20px;padding:1.6vmin 3vmin;min-width:18vmin;box-shadow:0 8px 24px rgba(0,119,200,.1)}
+.pz .e{font-size:clamp(36px,7vmin,90px);line-height:1.1}
+.pz .n{font-size:clamp(14px,2.2vmin,26px);font-weight:600}
+.pz.out{opacity:.35}
+</style>
+<div id="hotspot" aria-hidden="true"></div>
+
+<section id="start" class="screen on">
+  <div class="brand">PULSIFI</div>
+  <h1 class="title">Quiz &amp; <span>Win!</span></h1>
+  <p class="sub">3 easy questions. No experience needed: every answer teaches you something.</p>
+  <button class="big-btn" id="playBtn">TAP TO PLAY</button>
+  <div class="prizes" id="prizeStrip"></div>
+</section>
+
+<style>
+.progress{display:flex;gap:1.5vmin;margin-bottom:3vmin}
+.dot{width:3.2vmin;height:3.2vmin;border-radius:50%;background:var(--accent)}
+.dot.now{background:var(--primary)}.dot.ok{background:var(--good)}.dot.no{background:var(--bad)}
+.q{font-size:clamp(26px,5.4vmin,68px);font-weight:800;max-width:88vw;margin:0 0 4vmin;line-height:1.2}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:2.5vmin;width:min(92vw,1500px)}
+.opt{background:#fff;color:var(--ink);font-weight:600;font-size:clamp(18px,3.4vmin,42px);padding:3vmin 2.5vmin;border-radius:24px;border:3px solid var(--accent);box-shadow:0 8px 0 var(--accent);display:flex;align-items:center;gap:2vmin;text-align:left;min-height:15vmin;transition:transform .1s,background .2s}
+.opt:active{transform:translateY(4px)}
+.opt .k{flex:none;width:6vmin;height:6vmin;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.85em}
+.opt.right{background:var(--good);border-color:var(--good);color:#fff}.opt.right .k{background:#fff;color:var(--good)}
+.opt.wrong{background:var(--bad);border-color:var(--bad);color:#fff}.opt.wrong .k{background:#fff;color:var(--bad)}
+.opt.dim{opacity:.45}
+.fact{margin-top:3.5vmin;background:var(--accent);border-radius:20px;padding:2vmin 3vmin;font-size:clamp(17px,3vmin,36px);max-width:88vw;visibility:hidden}
+.fact b{color:var(--primary-dk)}
+.next{margin-top:3vmin;visibility:hidden;animation:none}
+</style>
+<section id="quiz" class="screen">
+  <div class="progress" id="dots"></div>
+  <h2 class="q" id="qText">Question</h2>
+  <div class="opts" id="opts"></div>
+  <div class="fact" id="fact"></div>
+  <button class="big-btn next" id="nextQ">NEXT ➜</button>
+</section>
+
+<style>
+.gift{font-size:clamp(120px,32vmin,380px);line-height:1;animation:wobble 1s ease-in-out infinite;cursor:pointer;filter:drop-shadow(0 20px 40px rgba(0,119,200,.3))}
+@keyframes wobble{25%{transform:rotate(-8deg) scale(1.05)}75%{transform:rotate(8deg) scale(1.05)}}
+.gift.open{animation:pop .5s forwards}
+@keyframes pop{to{transform:scale(1.6);opacity:0}}
+#reveal h2{font-size:clamp(30px,6vmin,76px);margin:0 0 3vmin;color:var(--primary)}
+</style>
+<section id="reveal" class="screen">
+  <h2 id="rHead">You got 3 out of 3!</h2>
+  <div class="gift" id="gift">🎁</div>
+  <p class="sub" style="margin-top:3vmin">Tap the gift to open your prize</p>
+</section>
+
+<style>
+#win .prize-emoji{font-size:clamp(100px,26vmin,300px);line-height:1;filter:drop-shadow(0 10px 30px rgba(0,119,200,.3))}
+#win h1{font-size:clamp(36px,8vmin,110px);margin:1vmin 0;font-weight:800;color:var(--primary)}
+#win p{font-size:clamp(18px,3.2vmin,38px);margin:0 0 4vmin;max-width:80vw;color:var(--muted)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+.countdown{margin-top:2vmin;opacity:.7;font-size:clamp(14px,2vmin,22px)}
+</style>
+<section id="win" class="screen">
+  <div class="prize-emoji" id="wEmoji">☂️</div>
+  <h1 id="wHead">You won an Umbrella!</h1>
+  <p id="wText">Show this screen to our team to collect your prize. Want to know how Pulsifi can help your team? Just ask us!</p>
+  <button class="big-btn" id="doneBtn">DONE</button>
+  <div class="countdown" id="countdown"></div>
+</section>
+<canvas id="confetti"></canvas>
+
+<style>
+#admin{position:fixed;inset:0;background:rgba(8,25,45,.95);z-index:100;display:none;overflow:auto;padding:3vmin;color:#fff;font-size:16px;touch-action:auto}
+#admin.on{display:block}
+#admin *{user-select:text;-webkit-user-select:text}
+.panel{max-width:900px;margin:0 auto;background:#12304f;border-radius:18px;padding:24px}
+.panel h2{margin:0 0 6px}.panel h3{margin:24px 0 8px}
+.panel input{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #2b5a85;background:#0a1f36;color:#fff;width:100%}
+.row{display:grid;grid-template-columns:70px 1fr 110px 120px;gap:8px;margin-bottom:8px;align-items:center}
+.row.head{font-size:13px;opacity:.7}
+.btn{background:#24507a;color:#fff;padding:9px 16px;border-radius:8px;margin:4px 6px 4px 0}
+.btn.pri{background:var(--primary);color:#fff;font-weight:600}
+.btn.danger{background:#a3304f}
+.small{font-size:13px;opacity:.7}
+.stat{display:inline-block;background:#0a1f36;border-radius:8px;padding:6px 12px;margin:4px 6px 0 0}
+#pinBox{max-width:360px;margin:20vh auto;text-align:center}
+#pinBox input{font-size:28px;text-align:center;letter-spacing:8px}
+.err{color:var(--accent);min-height:1.4em}
+</style>
+<div id="admin">
+  <div id="pinBox">
+    <h2>Staff only</h2>
+    <p class="small">Enter PIN (default 1234)</p>
+    <input id="pinIn" type="password" inputmode="numeric" maxlength="8">
+    <div style="margin-top:12px"><button class="btn pri" id="pinOk">Unlock</button><button class="btn" id="pinCancel">Cancel</button></div>
+    <div class="err" id="pinErr"></div>
+  </div>
+  <div class="panel" id="panel" style="display:none">
+    <h2>Booth settings</h2>
+    <p class="small">Saved on this device only. Open this panel by tapping the top-left corner 5 times.</p>
+    <div id="stats"></div>
+    <h3>Prize stock</h3>
+    <p class="small">The prize is drawn at random, with odds in proportion to remaining stock × boost, so the items run out at about the same time. Raise a boost above 1 to give an item away faster, or lower it to keep it for later. A player who gets any answer wrong still gets an Umbrella (or whatever is left).</p>
+    <div class="row head"><div>Icon</div><div>Prize</div><div>Stock left</div><div>Boost</div></div>
+    <div id="rows"></div>
+    <h3>Settings</h3>
+    <div class="row" style="grid-template-columns:1fr 1fr">
+      <div><span class="small">Admin PIN</span><input id="aPin" maxlength="8"></div>
+      <div><span class="small">Questions per round</span><input id="aQn" type="number" min="1" max="6"></div>
+    </div>
+    <h3>Done</h3>
+    <button class="btn pri" id="saveBtn">Save and close</button>
+    <button class="btn" id="fsBtn">Full screen</button>
+    <button class="btn danger" id="resetBtn">Reset stock and plays</button>
+  </div>
+</div>
+
+<script>
+// ---------- Questions (easy, for people new to Pulsifi) ----------
+const QUESTIONS=[
+ {q:'What does Pulsifi help companies do?',a:['Hire and grow the right people','Deliver food faster','Book cheaper flights','Design new cars'],
+  f:'Pulsifi is a <b>Talent Intelligence</b> platform that helps companies hire, develop and plan their workforce.'},
+ {q:'Pulsifi is a ___ platform.',a:['Talent Intelligence','Social media','Online gaming','Music streaming'],
+  f:'<b>Talent Intelligence</b> means using data and AI to make smarter, fairer people decisions.'},
+ {q:'Pulsifi combines AI with…',a:['People science (psychology)','Astrology','Weather forecasts','Lucky numbers'],
+  f:'Pulsifi mixes <b>AI with organisational psychology</b> to understand people, not just their CVs.'},
+ {q:'Which of these is a Pulsifi solution?',a:['Predictive Hiring','Predictive Weather','Pizza Tracking','Karaoke Scoring'],
+  f:'<b>Predictive Hiring</b> helps recruiters spot the candidates most likely to succeed in a role.'},
+ {q:'Who uses Pulsifi most?',a:['HR and hiring teams','Airline pilots','Professional chefs','Club DJs'],
+  f:'<b>HR, talent and hiring teams</b> use Pulsifi to hire, develop and plan their people.'},
+ {q:'A Pulsifi "fit score" looks at a person\'s…',a:['Skills, personality and values','Shoe size','Star sign','Favourite colour'],
+  f:'Fit scores combine <b>skills, personality, values</b> and more to show how well someone fits a role.'},
+ {q:'Which global brand has used Pulsifi for hiring?',a:['Nestlé','A pirate ship','Santa\'s workshop','A moon base'],
+  f:'<b>Nestlé Malaysia</b> used Pulsifi to recruit its Management Trainees with AI and predictive analytics.'},
+ {q:'Pulsifi connects with HR systems such as…',a:['SAP SuccessFactors & Workday','Spotify & Netflix','Uber & Grab','TikTok & Instagram'],
+  f:'Pulsifi works with <b>30+ HR systems</b>, including SAP SuccessFactors, Workday and BambooHR.'},
+ {q:'How does Pulsifi keep data safe?',a:['ISO 27001 certified security','A padlock sticker','Hiding it under a desk','Writing it in pencil'],
+  f:'Pulsifi is <b>ISO 27001 certified</b> and follows data laws like GDPR and PDPA.'},
+ {q:'Pulsifi\'s AI Impact tool (ARIA) shows…',a:['How AI will change each job role','Which songs are trending','Tomorrow\'s traffic','The best lunch spots'],
+  f:'<b>ARIA</b> scores each role on how much AI could automate or boost it, so companies can plan ahead.'},
+ {q:'Pulsifi Talent Mapping helps companies…',a:['Find and grow talent already inside','Draw road maps','Plan holiday trips','Track delivery vans'],
+  f:'<b>Talent Mapping</b> helps with succession planning and moving people into the right roles.'},
+ {q:'What can Pulsifi\'s AI do with video interviews?',a:['Help screen them much faster','Add funny filters','Turn them into memes','Make them longer'],
+  f:'AI video interview analysis can make screening <b>up to 70% faster</b>, according to Pulsifi.'},
+ {q:'Which of these is a Pulsifi tool?',a:['Online assessments','Online shopping cart','Movie ticket booking','Fitness step counter'],
+  f:'Pulsifi\'s <b>online assessments</b> measure things like personality, values and skills.'},
+ {q:'Pulsifi helps companies cut their time to hire by…',a:['50% or more','0%','Adding extra interviews','Hiring by coin toss'],
+  f:'Pulsifi says companies can reduce <b>time to hire by 50% or more</b>.'},
+ {q:'Pulsifi\'s fit predictions are accurate…',a:['90%+ of the time','Only on Mondays','Never','When it\'s sunny'],
+  f:'Pulsifi reports <b>90%+ fit accuracy</b> when matching people to roles.'},
+ {q:'When new hires fit well, early resignations…',a:['Go down','Go up','Double','Don\'t matter'],
+  f:'Pulsifi customers see <b>25%+ less early attrition</b> in key roles: good fit means people stay.'},
+ {q:'Which company is a Pulsifi customer?',a:['KPMG','The Tooth Fairy','A dragon\'s lair','Atlantis Ltd'],
+  f:'<b>KPMG</b>, L\'Oréal, Heineken and Kraft Heinz are among the brands that use Pulsifi.'},
+ {q:'Which beauty brand uses Pulsifi?',a:['L\'Oréal','A unicorn salon','Mermaid Hair Co.','Gnome Glow'],
+  f:'<b>L\'Oréal</b> is one of many global brands that use Pulsifi for people decisions.'},
+ {q:'Which Malaysian telco uses Pulsifi?',a:['Maxis','Telepathy Mobile','Pigeon Post','Smoke Signal Net'],
+  f:'<b>Maxis</b> is one of the Malaysian companies using Pulsifi.'},
+ {q:'Planning who will take over key jobs in future is called…',a:['Succession planning','Snack planning','Party planning','Garden planning'],
+  f:'Pulsifi supports <b>succession planning</b> by spotting who is ready to step up next.'},
+ {q:'Hiring hundreds of people at once is called…',a:['High-volume hiring','Loud hiring','Heavy hiring','Tall hiring'],
+  f:'Pulsifi helps with <b>high-volume hiring</b>, like graduate and trainee programmes, by screening fast and fairly.'},
+ {q:'Moving employees into new roles inside the company is…',a:['Talent mobility','Car pooling','Office relocation','Desk swapping'],
+  f:'<b>Talent mobility</b> helps companies grow people from within instead of always hiring outside.'},
+ {q:'How do candidates rate the Pulsifi experience?',a:['9 out of 10','2 out of 10','They\'ve never tried it','Too scary to use'],
+  f:'Candidates rate Pulsifi <b>9/10</b>: it\'s user-friendly and <b>mobile-first</b>.'},
+ {q:'Pulsifi helps keep online assessments fair with…',a:['Proctoring and anti-cheating','A magic eight-ball','Blindfolds','Rock-paper-scissors'],
+  f:'Built-in <b>proctoring and anti-cheating</b> features help keep results honest.'},
+ {q:'What can a Pulsifi Individual Development Plan help with?',a:['Growing an employee\'s skills','Planning lunch menus','Booking holidays','Fixing the printer'],
+  f:'<b>Individual Development Plans</b> show each person what to work on to grow in their career.'},
+ {q:'Pulsifi follows which data privacy laws?',a:['GDPR and PDPA','The rules of chess','Traffic laws only','None at all'],
+  f:'Pulsifi follows <b>GDPR</b> (Europe) and <b>PDPA</b> (Southeast Asia) to protect personal data.'},
+ {q:'Pulsifi helps HR teams make people decisions that are…',a:['Smarter and fairer','Slower and harder','Random','Based on gut feel only'],
+  f:'Pulsifi uses data to help HR make <b>smarter, fairer, more confident</b> people decisions.'},
+ {q:'Besides hiring, Pulsifi also helps with…',a:['Developing current employees','Cooking dinner','Fixing cars','Walking dogs'],
+  f:'Pulsifi covers the <b>whole talent journey</b>: hiring, developing and planning the workforce.'}
+];
+
+// ---------- Settings & storage ----------
+const KEY='pulsifiquiz_v1';
+const DEFAULT={pin:'1234',qn:3,plays:0,
+  prizes:[
+    {id:'umbrella',emoji:'☂️',name:'Umbrella',stock:80,boost:1},
+    {id:'planner',emoji:'📒',name:'Planner',stock:15,boost:1},
+    {id:'tws',emoji:'🎧',name:'Wireless Earbuds',stock:10,boost:1},
+    {id:'fan',emoji:'🌀',name:'Handheld Fan',stock:10,boost:1}
+  ]};
+let S;
+function load(){try{const r=localStorage.getItem(KEY);S=r?JSON.parse(r):null}catch(e){S=null}if(!S)S=JSON.parse(JSON.stringify(DEFAULT))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+load();
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function renderStart(){
+  $('prizeStrip').innerHTML='';
+  S.prizes.forEach(p=>{const d=document.createElement('div');d.className='pz'+(p.stock<=0?' out':'');
+    d.innerHTML='<div class="e"></div><div class="n"></div>';d.querySelector('.e').textContent=p.emoji;d.querySelector('.n').textContent=p.stock>0?p.name:p.name+' (gone)';$('prizeStrip').appendChild(d)});
+}
+
+// ---------- Quiz ----------
+let round,qi,correct;
+$('playBtn').onclick=()=>{
+  round=shuffle(QUESTIONS).slice(0,Math.min(S.qn||3,QUESTIONS.length));qi=0;correct=0;
+  $('dots').innerHTML=round.map(()=>'<div class="dot"></div>').join('');
+  showQ();show('quiz');
+};
+function showQ(){
+  const q=round[qi],dots=$('dots').children;dots[qi].classList.add('now');
+  $('qText').textContent=q.q;$('fact').style.visibility='hidden';$('nextQ').style.visibility='hidden';
+  $('opts').innerHTML='';
+  shuffle(q.a.map((t,i)=>({t,ok:i===0}))).forEach((o,i)=>{
+    const b=document.createElement('button');b.className='opt';
+    b.innerHTML='<span class="k">'+'ABCD'[i]+'</span><span></span>';b.lastChild.textContent=o.t;b.dataset.ok=o.ok?'1':'';
+    b.onclick=()=>answer(b);$('opts').appendChild(b)});
+  resetIdle();
+}
+function answer(b){
+  if($('nextQ').style.visibility==='visible')return;
+  const ok=!!b.dataset.ok;if(ok)correct++;
+  [...$('opts').children].forEach(x=>{x.disabled=true;if(x.dataset.ok)x.classList.add('right');else if(x===b)x.classList.add('wrong');else x.classList.add('dim')});
+  const d=$('dots').children[qi];d.classList.remove('now');d.classList.add(ok?'ok':'no');
+  $('fact').innerHTML=(ok?'✅ Correct! ':'💡 Good try! ')+round[qi].f;$('fact').style.visibility='visible';
+  $('nextQ').textContent=qi<round.length-1?'NEXT ➜':'SEE MY PRIZE 🎁';$('nextQ').style.visibility='visible';
+  resetIdle();
+}
+$('nextQ').onclick=()=>{qi++;if(qi<round.length)showQ();else toReveal()};
+
+function toReveal(){
+  $('rHead').textContent=correct===round.length?'Perfect! '+correct+' out of '+round.length+' 🎉':'You got '+correct+' out of '+round.length+'!';
+  $('gift').classList.remove('open');show('reveal');resetIdle();
+}
+function drawPrize(){
+  const avail=S.prizes.filter(p=>p.stock>0);if(!avail.length)return null;
+  if(correct<round.length){ // consolation: umbrella first, else whatever has the most stock
+    const u=avail.find(p=>p.id==='umbrella');return u||avail.sort((a,b)=>b.stock-a.stock)[0];}
+  const tot=avail.reduce((s,p)=>s+p.stock*(p.boost||1),0);let r=Math.random()*tot;
+  for(const p of avail){r-=p.stock*(p.boost||1);if(r<=0)return p}return avail[0];
+}
+let opened=false;
+$('gift').onclick=()=>{
+  if(opened)return;opened=true;$('gift').classList.add('open');
+  const p=drawPrize();if(p)p.stock--;S.plays++;save();
+  setTimeout(()=>{
+    $('wEmoji').textContent=p?p.emoji:'🙏';
+    $('wHead').textContent=p?('You won '+(/^[aeiou]/i.test(p.name)?'an ':'a ')+p.name+'!'):'Thanks for playing!';
+    $('wText').textContent=p?'Show this screen to our team to collect your prize. Curious how Pulsifi can help your team? Just ask us!':'All prizes have been given out. Thanks for learning about Pulsifi!';
+    show('win');if(p)confetti();startCountdown();opened=false;
+  },500);
+};
+
+// ---------- Return to start ----------
+let cdTimer,idleTimer;
+function startCountdown(){clearTimeout(idleTimer);let n=15;clearInterval(cdTimer);$('countdown').textContent='Restarting in '+n+'s';
+  cdTimer=setInterval(()=>{n--;$('countdown').textContent='Restarting in '+n+'s';if(n<=0)home()},1000)}
+function home(){clearInterval(cdTimer);clearTimeout(idleTimer);renderStart();show('start')}
+function resetIdle(){clearTimeout(idleTimer);idleTimer=setTimeout(()=>{ // walk-away: 60s idle mid-game
+  if($('reveal').classList.contains('on'))$('gift').click();else home()},60000)}
+$('doneBtn').onclick=home;
+
+// ---------- Confetti ----------
+const cf=$('confetti'),cc=cf.getContext('2d');
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  cf.width=innerWidth;cf.height=innerHeight;
+  const cols=['#0099ff','#0077c8','#ccebff','#66c2ff','#ffffff'];
+  const ps=Array.from({length:180},()=>({x:Math.random()*cf.width,y:-20-Math.random()*cf.height*.5,vx:(Math.random()-.5)*4,vy:3+Math.random()*5,s:6+Math.random()*8,r:Math.random()*6,c:cols[Math.random()*5|0]}));
+  let f=0;(function tick(){cc.clearRect(0,0,cf.width,cf.height);
+    ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=.1;cc.save();cc.translate(p.x,p.y);cc.rotate(p.r);cc.fillStyle=p.c;cc.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);cc.restore()});
+    if(++f<240)requestAnimationFrame(tick);else cc.clearRect(0,0,cf.width,cf.height)})();
+}
+
+// ---------- Admin ----------
+let taps=0,tapT;
+$('hotspot').addEventListener('pointerdown',()=>{taps++;clearTimeout(tapT);tapT=setTimeout(()=>taps=0,1500);
+  if(taps>=5){taps=0;$('admin').classList.add('on');$('pinBox').style.display='block';$('panel').style.display='none';$('pinIn').value='';$('pinErr').textContent='';setTimeout(()=>$('pinIn').focus(),50)}});
+$('pinCancel').onclick=()=>$('admin').classList.remove('on');
+$('pinOk').onclick=()=>{if($('pinIn').value===String(S.pin)){$('pinBox').style.display='none';$('panel').style.display='block';fillAdmin()}else $('pinErr').textContent='Wrong PIN'};
+$('pinIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('pinOk').click()});
+function fillAdmin(){
+  $('stats').innerHTML='<span class="stat">Plays: '+S.plays+'</span>'+S.prizes.map(p=>'<span class="stat">'+p.emoji+' '+p.name+': '+p.stock+' left</span>').join('');
+  $('rows').innerHTML='';
+  S.prizes.forEach(p=>{const d=document.createElement('div');d.className='row';
+    d.innerHTML='<input class="e" maxlength="4"><input class="n" maxlength="40"><input class="s" type="number" min="0"><input class="b" type="number" min="0" step="0.1">';
+    d.querySelector('.e').value=p.emoji;d.querySelector('.n').value=p.name;d.querySelector('.s').value=p.stock;d.querySelector('.b').value=p.boost;$('rows').appendChild(d)});
+  $('aPin').value=S.pin;$('aQn').value=S.qn;
+}
+$('saveBtn').onclick=()=>{
+  [...$('rows').children].forEach((r,i)=>{const p=S.prizes[i];p.emoji=r.querySelector('.e').value||p.emoji;p.name=r.querySelector('.n').value||p.name;
+    p.stock=Math.max(0,parseInt(r.querySelector('.s').value,10)||0);p.boost=Math.max(0,Number(r.querySelector('.b').value)||0)});
+  S.pin=$('aPin').value||'1234';S.qn=Math.min(6,Math.max(1,parseInt($('aQn').value,10)||3));
+  save();$('admin').classList.remove('on');home();
+};
+$('fsBtn').onclick=()=>{const el=document.documentElement;try{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);p&&p.catch&&p.catch(()=>{})}catch(e){}};
+let resetArm=false;
+$('resetBtn').onclick=()=>{if(!resetArm){resetArm=true;$('resetBtn').textContent='Tap again to confirm';setTimeout(()=>{resetArm=false;$('resetBtn').textContent='Reset stock and plays'},3000);return}
+  resetArm=false;$('resetBtn').textContent='Reset stock and plays';S=JSON.parse(JSON.stringify(DEFAULT));save();fillAdmin()};
+
+renderStart();
+</script>
+</body>
+</html>
